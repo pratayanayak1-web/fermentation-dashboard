@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fermentation Chemistry Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f5f3;
+    --bg-info: #e6f1fb;
+    --bg-success: #eaf3de;
+    --text-primary: #1a1a18;
+    --text-secondary: #5f5e5a;
+    --text-tertiary: #888780;
+    --text-info: #185fa5;
+    --text-success: #3b6d11;
+    --border-light: rgba(0,0,0,0.10);
+    --border-mid: rgba(0,0,0,0.18);
+    --border-info: rgba(24,95,165,0.35);
+    --border-success: rgba(59,109,17,0.35);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --grid-line: rgba(0,0,0,0.07);
+    --tick: #73726c;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1e1e1c;
+      --bg-secondary: #2a2a28;
+      --bg-info: #0c2234;
+      --bg-success: #052e16;
+      --text-primary: #e8e6df;
+      --text-secondary: #b4b2a9;
+      --text-tertiary: #888780;
+      --text-info: #7dd3fc;
+      --text-success: #86efac;
+      --border-light: rgba(255,255,255,0.10);
+      --border-mid: rgba(255,255,255,0.18);
+      --border-info: rgba(125,211,252,0.35);
+      --border-success: rgba(134,239,172,0.35);
+      --grid-line: rgba(255,255,255,0.08);
+      --tick: #9c9a92;
+    }
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  .dashboard {
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+    letter-spacing: -0.3px;
+  }
+
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .top-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .ferm-btn {
+    padding: 6px 15px;
+    border-radius: 20px;
+    border: 0.5px solid var(--border-mid);
+    background: transparent;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-secondary);
+    transition: all .18s;
+    font-family: inherit;
+  }
+
+  .ferm-btn:hover { background: var(--bg-secondary); }
+
+  .ferm-btn.active {
+    background: var(--bg-info);
+    color: var(--text-info);
+    border-color: var(--border-info);
+    font-weight: 500;
+  }
+
+  .iot-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 8px 14px;
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .iot-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    animation: pulse 1.6s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+
+  .iot-dot.off { background: var(--border-mid); animation: none; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+  .iot-sep { color: var(--text-tertiary); }
+
+  .iot-val { font-weight: 500; color: var(--text-primary); }
+
+  .iot-btn {
+    margin-left: auto;
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 10px;
+    border: 0.5px solid var(--border-mid);
+    background: transparent;
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-family: inherit;
+    transition: background .15s;
+  }
+
+  .iot-btn:hover { background: var(--bg-secondary); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .slider-row label {
+    font-size: 13px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .slider-row input[type=range] {
+    flex: 1;
+    accent-color: var(--text-info);
+  }
+
+  .slider-val {
+    font-size: 13px;
+    font-weight: 500;
+    min-width: 48px;
+    text-align: right;
+    color: var(--text-primary);
+  }
+
+  .phase-badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .phase-lag { background: #f0f9ff; color: #0369a1; }
+  .phase-log { background: #f0fdf4; color: #15803d; }
+  .phase-stat { background: #fefce8; color: #a16207; }
+  .phase-death { background: #fef2f2; color: #b91c1c; }
+
+  @media (prefers-color-scheme: dark) {
+    .phase-lag { background: #0c2234; color: #7dd3fc; }
+    .phase-log { background: #052e16; color: #86efac; }
+    .phase-stat { background: #1c1500; color: #fde047; }
+    .phase-death { background: #1c0a0a; color: #fca5a5; }
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .metric {
+    background: var(--bg-primary);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    border: 0.5px solid var(--border-light);
+  }
+
+  .metric-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .metric-val { font-size: 22px; font-weight: 600; color: var(--text-primary); }
+  .metric-unit { font-size: 12px; color: var(--text-tertiary); font-weight: 400; }
+
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .card {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+  }
+
+  .card-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .legend-sq {
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .microbe-panel {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+
+  .microbe-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .microbe-name { font-size: 13px; font-weight: 500; min-width: 180px; color: var(--text-primary); font-style: italic; }
+  .microbe-bar-bg { flex: 1; height: 8px; background: var(--bg-secondary); border-radius: 4px; overflow: hidden; }
+  .microbe-bar { height: 100%; border-radius: 4px; transition: width .4s ease; }
+  .microbe-pct { font-size: 12px; color: var(--text-secondary); min-width: 36px; text-align: right; }
+
+  .pathway-area { margin-top: 10px; }
+  .pathway-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; }
+
+  .pathway-tag {
+    display: inline-block;
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 10px;
+    margin: 2px;
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    border: 0.5px solid var(--border-light);
+    transition: all .2s;
+  }
+
+  .pathway-tag.active {
+    background: var(--bg-success);
+    color: var(--text-success);
+    border-color: var(--border-success);
+  }
+
+  .mol-viewer {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+
+  .mol-steps {
+    display: flex;
+    align-items: stretch;
+    margin: 10px 0;
+    overflow-x: auto;
+    gap: 0;
+  }
+
+  .mol-step {
+    flex: 1;
+    min-width: 110px;
+    text-align: center;
+    cursor: pointer;
+    padding: 10px 8px;
+    border-radius: var(--radius-md);
+    transition: background .15s;
+    border: 0.5px solid transparent;
+  }
+
+  .mol-step:hover { background: var(--bg-secondary); }
+
+  .mol-step.active {
+    background: var(--bg-info);
+    border-color: var(--border-info);
+  }
+
+  .mol-arrow {
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+    color: var(--text-tertiary);
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .mol-name { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+  .mol-step.active .mol-name { color: var(--text-info); }
+  .mol-formula { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+  .mol-enzyme { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; font-style: italic; }
+
+  .mol-detail {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    min-height: 60px;
+    line-height: 1.6;
+    border: 0.5px solid var(--border-light);
+  }
+
+  .mol-detail strong { color: var(--text-primary); }
+  .mol-detail .mol-sub { font-size: 11px; color: var(--text-tertiary); display: block; margin-bottom: 4px; }
+
+  @media (max-width: 700px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .grid2 { grid-template-columns: 1fr; }
+    .microbe-name { min-width: 120px; }
+  }
+</style>
+</head>
+<body>
+<div class="dashboard">
+
+  <h1>Fermentation Chemistry Dashboard</h1>
+
+  <div class="top-bar">
+    <span class="top-label">Fermentation type:</span>
+    <button class="ferm-btn active" onclick="setFerm('lactic',this)">Lactic acid (yogurt)</button>
+    <button class="ferm-btn" onclick="setFerm('acetic',this)">Acetic acid (kombucha)</button>
+    <button class="ferm-btn" onclick="setFerm('ethanol',this)">Ethanol (beer)</button>
+  </div>
+
+  <div class="iot-bar">
+    <div class="iot-dot off" id="iot-dot"></div>
+    <span id="iot-status">IoT simulation inactive</span>
+    <span class="iot-sep">|</span>
+    <span>Temp <span class="iot-val" id="iot-temp">37°C</span></span>
+    <span class="iot-sep">|</span>
+    <span>pH probe <span class="iot-val" id="iot-ph">--</span></span>
+    <button class="iot-btn" onclick="toggleIoT()">Toggle IoT demo</button>
+  </div>
+
+  <div class="slider-row">
+    <label>Hour</label>
+    <input type="range" min="0" max="48" value="12" id="time-slider" oninput="onTime(this.value)">
+    <span class="slider-val" id="time-label">12 h</span>
+    <span class="phase-badge phase-log" id="phase-badge">Log phase</span>
+  </div>
+
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">pH</div>
+      <div class="metric-val" id="m-ph">6.2</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Sugar</div>
+      <div class="metric-val" id="m-sugar">48<span class="metric-unit"> g/L</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label" id="m-prod-label">Lactic acid</div>
+      <div class="metric-val" id="m-prod">12<span class="metric-unit"> g/L</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">CO₂</div>
+      <div class="metric-val" id="m-co2">8<span class="metric-unit"> mL/h</span></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Chemical profiles (0–48 h)</div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-sq" style="background:#3B8BD4"></span>pH</span>
+        <span class="legend-item"><span class="legend-sq" style="background:#EF9F27"></span>Sugar (g/L)</span>
+        <span class="legend-item"><span class="legend-sq" style="background:#D85A30"></span><span id="leg-prod">Lactic acid</span></span>
+        <span class="legend-item"><span class="legend-sq" style="background:#1D9E75"></span>CO₂ (mL/h)</span>
+      </div>
+      <div style="position:relative;height:190px"><canvas id="chem-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Microbial growth curve</div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-sq" style="background:#7F77DD"></span>log₁₀ CFU/mL</span>
+      </div>
+      <div style="position:relative;height:190px"><canvas id="growth-chart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="microbe-panel">
+    <div class="card-title" id="microbe-title">Dominant microorganisms at hour 12 — Log phase</div>
+    <div id="microbe-list"></div>
+    <div class="pathway-area">
+      <div class="pathway-label">Active metabolic pathways:</div>
+      <div id="pathway-tags"></div>
+    </div>
+  </div>
+
+  <div class="mol-viewer">
+    <div class="card-title">Biochemical pathway viewer — click a step to explore</div>
+    <div class="mol-steps" id="mol-steps"></div>
+    <div class="mol-detail" id="mol-detail"></div>
+  </div>
+
+</div>
+
+<script>
+const FERMS = {
+  lactic: {
+    name: 'Lactic acid fermentation',
+    prodLabel: 'Lactic acid',
+    temp: '37°C',
+    ph: t => Math.max(3.8, 6.8 - t*0.06),
+    sugar: t => Math.max(2, 80 - t*1.6),
+    prod: t => Math.min(45, t*0.95),
+    co2: t => (t < 24 ? t*0.5 : Math.max(0, (48-t)*0.5)),
+    growth: t => t < 4 ? t*0.2 : t < 20 ? 0.8+(t-4)*0.12 : t < 36 ? 2.7 : Math.max(0.5, 2.7-(t-36)*0.15),
+    microbes: t => {
+      const lacto = Math.min(80, t < 4 ? 20 : t < 20 ? 20+t*3 : t < 36 ? 80 : Math.max(40, 80-(t-36)*3));
+      const bifido = Math.min(40, t < 8 ? 5 : t < 30 ? 5+t*1.5 : Math.max(5, 50-(t-30)*2));
+      const other = Math.max(0, 100-lacto-bifido);
+      return [
+        {name:'Lactobacillus', pct: lacto, color:'#3B8BD4'},
+        {name:'Bifidobacterium', pct: bifido, color:'#1D9E75'},
+        {name:'Streptococcus thermophilus', pct: Math.min(other,30), color:'#7F77DD'}
+      ];
+    },
+    pathways: t => {
+      const all = ['Glycolysis','β-galactosidase','Lactate dehydrogenase','NADH oxidation'];
+      if (t < 4) return [all[0]];
+      if (t < 20) return [all[0],all[1],all[2]];
+      return all;
+    },
+    allPathways: ['Glycolysis','β-galactosidase','Lactate dehydrogenase','NADH oxidation'],
+    molecules: [
+      {name:'Lactose', formula:'C₁₂H₂₂O₁₁', enzyme:'β-galactosidase', detail:'Disaccharide from milk. β-galactosidase cleaves the β(1→4) glycosidic bond between glucose and galactose.'},
+      {name:'Glucose + Galactose', formula:'2 × C₆H₁₂O₆', enzyme:'Galactokinase', detail:'Monosaccharides enter glycolysis. Galactose is converted via the Leloir pathway. Glucose directly enters glycolysis.'},
+      {name:'Pyruvate', formula:'2 CH₃COCOO⁻', enzyme:'Pyruvate kinase', detail:'End product of glycolysis (Embden–Meyerhof pathway). Net yield: 2 ATP, 2 NADH per glucose molecule.'},
+      {name:'Lactic acid', formula:'2 C₃H₆O₃', enzyme:'Lactate dehydrogenase', detail:'NADH is reoxidised as pyruvate is reduced to L-lactic acid. Lowers pH, acting as a natural preservative in yogurt.'}
+    ]
+  },
+  acetic: {
+    name: 'Acetic acid fermentation',
+    prodLabel: 'Acetic acid',
+    temp: '28°C',
+    ph: t => Math.max(2.5, 6.5 - t*0.08),
+    sugar: t => Math.max(5, 60 - t*1.1),
+    prod: t => Math.min(50, t*1.05),
+    co2: t => (t < 16 ? t*1.2 : Math.max(0, 16*1.2-(t-16)*0.8)),
+    growth: t => t < 6 ? t*0.1 : t < 24 ? 0.6+(t-6)*0.1 : t < 38 ? 2.4 : Math.max(0.6, 2.4-(t-38)*0.12),
+    microbes: t => {
+      const aceto = Math.min(80, t < 6 ? 10+t*5 : t < 24 ? 40+t*1.5 : t < 38 ? 76 : Math.max(30, 76-(t-38)*3));
+      const sacch = Math.min(40, t < 12 ? 40-t*2 : Math.max(5, 16-(t-12)*0.5));
+      const other = Math.max(0, 100-aceto-sacch);
+      return [
+        {name:'Acetobacter', pct: aceto, color:'#EF9F27'},
+        {name:'Saccharomyces', pct: sacch, color:'#7F77DD'},
+        {name:'Gluconobacter', pct: Math.min(other,25), color:'#1D9E75'}
+      ];
+    },
+    pathways: t => {
+      const all = ['Ethanol oxidation','Alcohol oxidase','TCA cycle','Acetyl-CoA pathway'];
+      if (t < 6) return [all[0]];
+      if (t < 18) return [all[0],all[1]];
+      return all;
+    },
+    allPathways: ['Ethanol oxidation','Alcohol oxidase','TCA cycle','Acetyl-CoA pathway'],
+    molecules: [
+      {name:'Sucrose/SCOBY sugars', formula:'C₁₂H₂₂O₁₁', enzyme:'Invertase', detail:'SCOBY (symbiotic culture) uses invertase to hydrolyse sucrose into fructose and glucose for fermentation.'},
+      {name:'Ethanol', formula:'C₂H₅OH', enzyme:'Alcohol dehydrogenase', detail:'Yeast first produces ethanol via anaerobic glycolysis. Acetobacter then oxidises this ethanol aerobically.'},
+      {name:'Acetaldehyde', formula:'CH₃CHO', enzyme:'Aldehyde dehydrogenase', detail:'Ethanol is first oxidised to acetaldehyde (toxic intermediate) by alcohol dehydrogenase (ADH).'},
+      {name:'Acetic acid', formula:'CH₃COOH', enzyme:'—', detail:'Acetaldehyde is oxidised to acetic acid. This two-step oxidation is the defining reaction of kombucha fermentation.'}
+    ]
+  },
+  ethanol: {
+    name: 'Ethanol (beer) fermentation',
+    prodLabel: 'Alcohol (ABV%)',
+    temp: '20°C',
+    ph: t => Math.max(3.9, 5.4 - t*0.028),
+    sugar: t => Math.max(3, 70 - t*1.4),
+    prod: t => Math.min(6.5, t*0.135),
+    co2: t => (t < 30 ? t*1.8 : Math.max(0, (48-t)*2.0)),
+    growth: t => t < 5 ? t*0.2 : t < 22 ? 1+(t-5)*0.15 : t < 38 ? 3.55 : Math.max(0.8, 3.55-(t-38)*0.18),
+    microbes: t => {
+      const sacch = Math.min(80, t < 5 ? 15+t*8 : t < 22 ? 55+(t-5)*1.2 : t < 38 ? 75 : Math.max(35, 75-(t-38)*2.5));
+      const lacto = Math.min(25, t < 12 ? 5 : t < 30 ? 5+(t-12)*0.8 : Math.max(5, 19-(t-30)));
+      const other = Math.max(0, 100-sacch-lacto);
+      return [
+        {name:'Saccharomyces cerevisiae', pct: sacch, color:'#D85A30'},
+        {name:'Lactobacillus', pct: lacto, color:'#3B8BD4'},
+        {name:'Wild yeasts', pct: Math.min(other,20), color:'#888780'}
+      ];
+    },
+    pathways: t => {
+      const all = ['Glycolysis','Pyruvate decarboxylase','Alcohol dehydrogenase','CO₂ evolution'];
+      if (t < 5) return [all[0]];
+      if (t < 18) return [all[0],all[1],all[3]];
+      return all;
+    },
+    allPathways: ['Glycolysis','Pyruvate decarboxylase','Alcohol dehydrogenase','CO₂ evolution'],
+    molecules: [
+      {name:'Maltose/Glucose', formula:'C₆H₁₂O₆', enzyme:'Amylase / Maltase', detail:'Malted barley provides maltose. Amylase converts starch to maltose; maltase then yields glucose for glycolysis.'},
+      {name:'Pyruvate', formula:'2 CH₃COCOO⁻', enzyme:'Pyruvate kinase', detail:'Glycolysis produces 2 pyruvate per glucose (net: 2 ATP, 2 NADH). In anaerobic conditions, pyruvate is not fed to TCA.'},
+      {name:'Acetaldehyde', formula:'2 CH₃CHO', enzyme:'Pyruvate decarboxylase', detail:'Pyruvate decarboxylase (PDC) removes CO₂ from pyruvate, producing acetaldehyde. This CO₂ creates the beer\'s carbonation.'},
+      {name:'Ethanol', formula:'2 C₂H₅OH', enzyme:'Alcohol dehydrogenase', detail:'ADH reduces acetaldehyde to ethanol, regenerating NAD⁺. Final ABV depends on initial sugar content and yeast health.'}
+    ]
+  }
+};
+
+let currentFerm = 'lactic';
+let currentHour = 12;
+let selectedMol = 0;
+let iotActive = false;
+let iotInterval = null;
+let chemChart, growthChart;
+
+function hours48() { return Array.from({length:49},(_,i)=>i); }
+
+function getPhaseLabel(t) {
+  if (t < 4) return ['Lag phase','phase-lag'];
+  if (t < 22) return ['Log phase','phase-log'];
+  if (t < 36) return ['Stationary phase','phase-stat'];
+  return ['Death phase','phase-death'];
+}
+
+function isDark() { return matchMedia('(prefers-color-scheme: dark)').matches; }
+
+const CLR = {
+  ph: '#3B8BD4',
+  sugar: '#EF9F27',
+  prod: '#D85A30',
+  co2: '#1D9E75',
+  growth: '#7F77DD',
+};
+
+function buildChemChart() {
+  const ctx = document.getElementById('chem-chart').getContext('2d');
+  const hrs = hours48();
+  const f = FERMS[currentFerm];
+  const dark = isDark();
+  const grid = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+  const tick = dark ? '#9c9a92' : '#73726c';
+  if (chemChart) chemChart.destroy();
+  chemChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: hrs,
+      datasets: [
+        {label:'pH', data: hrs.map(t=>+f.ph(t).toFixed(2)), borderColor: CLR.ph, borderWidth:2, pointRadius:0, yAxisID:'y1', tension:.4},
+        {label:'Sugar (g/L)', data: hrs.map(t=>+f.sugar(t).toFixed(1)), borderColor: CLR.sugar, borderWidth:2, pointRadius:0, yAxisID:'y2', tension:.4},
+        {label:f.prodLabel, data: hrs.map(t=>+f.prod(t).toFixed(2)), borderColor: CLR.prod, borderWidth:2, pointRadius:0, yAxisID:'y2', tension:.4, borderDash:[5,3]},
+        {label:'CO₂ (mL/h)', data: hrs.map(t=>+f.co2(t).toFixed(1)), borderColor: CLR.co2, borderWidth:1.5, pointRadius:0, yAxisID:'y2', tension:.4, borderDash:[2,4]},
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{legend:{display:false}, tooltip:{mode:'index',intersect:false}},
+      scales:{
+        x:{ticks:{color:tick,font:{size:11},maxTicksLimit:9,callback:v=>v%8===0?v+'h':''}, grid:{color:grid}},
+        y1:{position:'left', title:{display:true,text:'pH',color:CLR.ph,font:{size:11}}, ticks:{color:tick,font:{size:10}}, grid:{color:grid}, min:2, max:8},
+        y2:{position:'right', ticks:{color:tick,font:{size:10}}, grid:{display:false}, min:0}
+      }
+    }
+  });
+  registerTimeLine(chemChart);
+  updateTimeLines();
+}
+
+function buildGrowthChart() {
+  const ctx = document.getElementById('growth-chart').getContext('2d');
+  const hrs = hours48();
+  const f = FERMS[currentFerm];
+  const dark = isDark();
+  const grid = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+  const tick = dark ? '#9c9a92' : '#73726c';
+  if (growthChart) growthChart.destroy();
+  growthChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: hrs,
+      datasets: [{
+        label:'log₁₀ CFU/mL',
+        data: hrs.map(t=>+(f.growth(t)+6).toFixed(3)),
+        borderColor: CLR.growth,
+        borderWidth:2.5,
+        pointRadius:0,
+        tension:.4,
+        fill:true,
+        backgroundColor: dark ? 'rgba(127,119,221,0.1)' : 'rgba(127,119,221,0.08)'
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>'log₁₀ CFU/mL: '+c.parsed.y.toFixed(2)}}},
+      scales:{
+        x:{ticks:{color:tick,font:{size:11},maxTicksLimit:9,callback:v=>v%8===0?v+'h':''}, grid:{color:grid}},
+        y:{ticks:{color:tick,font:{size:10}}, grid:{color:grid}, title:{display:true,text:'log₁₀ CFU/mL',color:tick,font:{size:10}}}
+      }
+    }
+  });
+  registerTimeLine(growthChart);
+  updateTimeLines();
+}
+
+const timeLinePlugin = {
+  id:'timeLineDash',
+  afterDraw(chart) {
+    if (!chart._th && chart._th !== 0) return;
+    const x = chart.scales.x.getPixelForValue(chart._th);
+    const {top,bottom} = chart.chartArea;
+    const ctx2 = chart.ctx;
+    ctx2.save();
+    ctx2.strokeStyle = 'rgba(200,60,60,0.75)';
+    ctx2.lineWidth = 1.5;
+    ctx2.setLineDash([4,3]);
+    ctx2.beginPath(); ctx2.moveTo(x,top); ctx2.lineTo(x,bottom); ctx2.stroke();
+    ctx2.restore();
+  }
+};
+Chart.register(timeLinePlugin);
+
+function registerTimeLine(chart) { chart._th = currentHour; }
+function updateTimeLines() {
+  if (chemChart) { chemChart._th = currentHour; chemChart.update('none'); }
+  if (growthChart) { growthChart._th = currentHour; growthChart.update('none'); }
+}
+
+function updateMetrics(h) {
+  const f = FERMS[currentFerm];
+  document.getElementById('m-ph').textContent = f.ph(h).toFixed(1);
+  document.getElementById('m-sugar').innerHTML = Math.round(f.sugar(h))+'<span class="metric-unit"> g/L</span>';
+  const isEth = currentFerm === 'ethanol';
+  document.getElementById('m-prod').innerHTML = isEth
+    ? f.prod(h).toFixed(1)+'<span class="metric-unit">%</span>'
+    : Math.round(f.prod(h))+'<span class="metric-unit"> g/L</span>';
+  document.getElementById('m-co2').innerHTML = Math.round(f.co2(h))+'<span class="metric-unit"> mL/h</span>';
+  document.getElementById('m-prod-label').textContent = f.prodLabel;
+  document.getElementById('leg-prod').textContent = f.prodLabel;
+  document.getElementById('iot-ph').textContent = f.ph(h).toFixed(1);
+}
+
+function updateMicrobes(h) {
+  const f = FERMS[currentFerm];
+  const microbes = f.microbes(h);
+  const [phase] = getPhaseLabel(h);
+  document.getElementById('microbe-title').textContent = `Dominant microorganisms at hour ${h} — ${phase}`;
+  const total = microbes.reduce((s,m)=>s+m.pct, 0) || 1;
+  document.getElementById('microbe-list').innerHTML = microbes.map(m=>{
+    const pct = Math.round(m.pct/total*100);
+    return `<div class="microbe-row">
+      <span class="microbe-name">${m.name}</span>
+      <div class="microbe-bar-bg"><div class="microbe-bar" style="width:${pct}%;background:${m.color}"></div></div>
+      <span class="microbe-pct">${pct}%</span>
+    </div>`;
+  }).join('');
+  const active = f.pathways(h);
+  document.getElementById('pathway-tags').innerHTML = f.allPathways.map(p=>
+    `<span class="pathway-tag${active.includes(p)?' active':''}">${p}</span>`
+  ).join('');
+}
+
+function updatePhase(h) {
+  const [lbl, cls] = getPhaseLabel(h);
+  const badge = document.getElementById('phase-badge');
+  badge.textContent = lbl;
+  badge.className = 'phase-badge '+cls;
+}
+
+function updateMolViewer() {
+  const mols = FERMS[currentFerm].molecules;
+  document.getElementById('mol-steps').innerHTML = mols.map((m,i)=>`
+    ${i>0?'<div class="mol-arrow">→</div>':''}
+    <div class="mol-step${i===selectedMol?' active':''}" onclick="selectMol(${i})">
+      <div class="mol-name">${m.name}</div>
+      <div class="mol-formula">${m.formula}</div>
+      <div class="mol-enzyme">${m.enzyme}</div>
+    </div>
+  `).join('');
+  const m = mols[selectedMol];
+  document.getElementById('mol-detail').innerHTML =
+    `<strong>${m.name}</strong>
+    <span class="mol-sub">${m.formula} &nbsp;·&nbsp; enzyme: ${m.enzyme}</span>
+    ${m.detail}`;
+}
+
+function selectMol(i) { selectedMol = i; updateMolViewer(); }
+
+function onTime(v) {
+  currentHour = +v;
+  document.getElementById('time-label').textContent = v+' h';
+  updateMetrics(currentHour);
+  updateMicrobes(currentHour);
+  updatePhase(currentHour);
+  updateTimeLines();
+}
+
+function setFerm(ferm, btn) {
+  currentFerm = ferm;
+  selectedMol = 0;
+  document.querySelectorAll('.ferm-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('iot-temp').textContent = FERMS[ferm].temp;
+  buildChemChart();
+  buildGrowthChart();
+  updateMetrics(currentHour);
+  updateMicrobes(currentHour);
+  updatePhase(currentHour);
+  updateMolViewer();
+}
+
+function toggleIoT() {
+  iotActive = !iotActive;
+  const dot = document.getElementById('iot-dot');
+  const status = document.getElementById('iot-status');
+  if (iotActive) {
+    dot.classList.remove('off');
+    status.textContent = 'IoT connected — simulating live probe data';
+    iotInterval = setInterval(()=>{
+      const jitter = (Math.random()-.5)*0.06;
+      document.getElementById('iot-ph').textContent = (FERMS[currentFerm].ph(currentHour)+jitter).toFixed(2);
+    }, 1200);
+  } else {
+    dot.classList.add('off');
+    status.textContent = 'IoT simulation inactive';
+    clearInterval(iotInterval);
+    document.getElementById('iot-ph').textContent = '--';
+  }
+}
+
+window.addEventListener('DOMContentLoaded', ()=>{
+  document.getElementById('iot-temp').textContent = '37°C';
+  buildChemChart();
+  buildGrowthChart();
+  updateMetrics(12);
+  updateMicrobes(12);
+  updatePhase(12);
+  updateMolViewer();
+});
+</script>
+</body>
+</html>
